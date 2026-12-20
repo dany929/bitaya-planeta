@@ -1254,13 +1254,15 @@ G.makeClouds = () => part(b => { for (let i = 0; i < 15; i++) { const y = rnd(-.
 <script>
 // Весь звук синтезируется на лету и проходит через «битый» квантователь
 {
-let ac, out, crush, echo, on = true, clean = 0, next = 0; const S = G.S = {};
+let ac, out, crush, echo, mus, mecho, on = true, clean = 0, next = 0; const S = G.S = {};
 const curve = n => { const c = new Float32Array(1025); for (let i = 0; i < 1025; i++) c[i] = Math.round((i / 512 - 1) * n) / n; return c; };
-S.start = () => { if (ac) { ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = on ? .55 : 0; out.connect(ac.destination); crush = ac.createWaveShaper(); crush.curve = curve(LV); crush.connect(out); echo = ac.createDelay(1); echo.delayTime.value = .45; const f = ac.createGain(); f.gain.value = .28; echo.connect(f); f.connect(echo); echo.connect(crush); next = ac.currentTime + .4; };
+S.start = () => { if (ac) { ac.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); out = ac.createGain(); out.gain.value = on ? .55 : 0; out.connect(ac.destination); crush = ac.createWaveShaper(); crush.curve = curve(LV); crush.connect(out); echo = ac.createDelay(1); echo.delayTime.value = .45; const f = ac.createGain(); f.gain.value = .28; echo.connect(f); f.connect(echo); echo.connect(crush);
+  // музыка идёт мимо «битого» звука: тихие ноты в нём дребезжат. Только мягко срезаем верха и даём своё эхо
+  mus = ac.createGain(); mus.gain.value = .95; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; lp.Q.value = .4; mus.connect(lp); lp.connect(out); mecho = ac.createDelay(1); mecho.delayTime.value = .6; const mf = ac.createGain(); mf.gain.value = .22; mecho.connect(mf); mf.connect(mecho); mecho.connect(mus); next = ac.currentTime + .4; };
 S.mute = v => { on = v; if (out) out.gain.setTargetAtTime(v ? .55 : 0, ac.currentTime, .05); };
 // сколько ступеней у «битого» звука: в начале грубо, но не до хрипа; с каждым кварталом чище
 const LV = 22; S.clean = k => { clean = k; if (crush) crush.curve = curve(LV + Math.round(k * 50)); };
-const tone = (f, t, d, v, type = 'triangle', to, wet) => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(crush); if (wet) g.connect(echo); o.start(t); o.stop(t + d + .05); };
+const tone = (f, t, d, v, type = 'triangle', to, wet, to2 = crush, at = .008) => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(to2); if (wet) g.connect(to2 === crush ? echo : mecho); o.start(t); o.stop(t + d + .05); };
 let nb; const noise = (t, d, v, f0, f1, q = 1) => { if (!ac) return; if (!nb) { nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const a = nb.getChannelData(0); let h = 0; for (let i = 0; i < a.length; i++) { if (i % 5 === 0) h = Math.random() * 2 - 1; a[i] = h; } } const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(b); b.connect(g); g.connect(crush); s.start(t); s.stop(t + d + .05); };
 const now = () => ac ? ac.currentTime : 0;
 S.step = w => noise(now(), .06, w ? .16 : .1, w ? 420 : 900 + Math.random() * 300, w ? 200 : 500, 2);
@@ -1272,17 +1274,16 @@ S.bad = () => [220, 185].forEach((f, i) => tone(f, now() + i * .12, .2, .14, 'sa
 S.splash = () => { noise(now(), .5, .34, 1600, 300, .8); tone(500, now() + .08, .18, .1, 'sine', 180); }; S.meow = () => { tone(620, now(), .16, .12, 'sawtooth', 900); tone(900, now() + .15, .32, .12, 'sawtooth', 480); }; S.wing = () => [0, .07, .14].forEach(i => noise(now() + i, .05, .1, 1200, 700, 1));
 S.rub = () => [0, .16, .32, .48].forEach((i, k) => noise(now() + i, .14, .13, k % 2 ? 1500 : 900, k % 2 ? 900 : 1500, 1.2));
 S.restore = () => { noise(now(), 2.2, .34, 180, 5200, .8); [262, 330, 392, 523, 659, 784].forEach((f, i) => tone(f, now() + .25 + i * .16, 1.4, .13, 'triangle', 0, 1)); };
-// мягкая подложка: медленно входит, держится весь аккорд
-const pad = (f, t, d, v) => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .7); g.gain.setValueAtTime(v, t + d - .6); g.gain.exponentialRampToValueAtTime(.0008, t + d + .5); o.connect(g); g.connect(crush); o.start(t); o.stop(t + d + .6); };
-// тихая музыка в до мажоре: до – фа – до – соль. Бас, подложка и редкие ноты «музыкальной шкатулки»;
+// мягкая подложка: медленно входит и медленно гаснет, низкая нота аккорда тихо звучит внутри неё
+const pad = (f, t, d, v, type = 'triangle') => { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 1.4); g.gain.setValueAtTime(v, t + d - 1); g.gain.exponentialRampToValueAtTime(.0008, t + d + 1.2); o.connect(g); g.connect(mus); o.start(t); o.stop(t + d + 1.3); };
+// тихая музыка в до мажоре: до – фа – до – соль, по семь секунд на аккорд. Подложка и редкие ноты «музыкальной шкатулки»;
 // на сильных долях мелодия берёт звук аккорда. Чем больше кварталов цело, тем чаще ноты
-const N = s => 261.63 * 2 ** (s / 12), PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const N = s => 261.63 * 2 ** (s / 12), PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], LEN = 24;
 const CH = [{ b: -12, p: [0, 4, 7], t: [0, 4, 7] }, { b: -7, p: [0, 5, 9], t: [0, 5, 9] }, { b: -12, p: [0, 4, 7], t: [0, 4, 7] }, { b: -5, p: [-1, 2, 7], t: [2, 7, 11] }];
-let deg = 4, bar = 0;
-S.tick = () => { if (!ac || ac.state !== 'running') return; while (next < ac.currentTime + .25) { const b = .3, k = bar % 16, c = CH[(bar / 16 | 0) % 4];
-    if (k === 0) { tone(N(c.b), next, 2.6, .11, 'sine'); for (const s of c.p) pad(N(s), next, 16 * b, .026); }
-    if (k === 8) tone(N(c.b + 7), next, 1.6, .07, 'sine');
-    if (k < 14 && Math.random() < (k % 4 ? .26 : .6) + clean * .2) { if (k % 4 === 0) { let m = 99, best = deg; PENT.forEach((s, i) => { const d = Math.abs(i - deg) + Math.random() * .6; if (c.t.includes(s % 12) && d < m) { m = d; best = i; } }); deg = best; } else deg = Math.max(2, Math.min(PENT.length - 1, deg + [-2, -1, 1, 1, 2][Math.random() * 5 | 0])); const f = N(PENT[deg]); tone(f, next, .8, .06, 'triangle', 0, 1); tone(f * 2, next, .35, .018, 'sine'); }
+let deg = 5, bar = 0;
+S.tick = () => { if (!ac || ac.state !== 'running') return; while (next < ac.currentTime + .25) { const b = .3, k = bar % LEN, c = CH[(bar / LEN | 0) % 4];
+    if (k === 0) { pad(N(c.b), next, LEN * b, .011, 'sine'); for (const s of c.p) pad(N(s), next, LEN * b, .016); }
+    if (k > 1 && k < LEN - 4 && Math.random() < (k % 4 ? .1 : .38) + clean * .12) { if (k % 4 === 0) { let m = 99, best = deg; PENT.forEach((s, i) => { const d = Math.abs(i - deg) + Math.random() * .6; if (c.t.includes(s % 12) && d < m) { m = d; best = i; } }); deg = best; } else deg = Math.max(3, Math.min(PENT.length - 2, deg + [-2, -1, 1, 1, 2][Math.random() * 5 | 0])); const f = N(PENT[deg]); tone(f, next, 1.1, .045, 'sine', 0, 1, mus, .015); tone(f * 2, next, .4, .01, 'sine', 0, 0, mus, .015); }
     bar++; next += b; } };
 }
 </script>
