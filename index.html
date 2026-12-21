@@ -1272,8 +1272,9 @@ T.puddle = (b, q = .6) => { const p = []; for (let i = 0; i < 9; i++) { const t 
 for (const n of ['stall', 'line', 'lamp', 'cypress', 'tree']) { const f = T[n]; T[n] = (b, ...a) => { const o = b.fade; b.fade = 1; const v = f(b, ...a); b.fade = o; return v; }; }
 
 // что убрано, чтобы не было тесно: номера предметов, из-за которых получались щели и тупики (gaps.js)
-// и которые стояли поперёк проходов между домами (lanes.js). Если менять расстановку выше, список нужно пересчитать
-G.CUT = [8, 13, 14, 19, 22, 24, 25, 27, 28, 30, 40, 49, 52, 57, 62, 64, 66, 68, 69, 70, 71, 74, 80, 84, 86, 89, 92, 93, 94, 95, 97, 103, 116, 118, 120, 123, 124, 126, 128, 129, 132, 148, 152, 155, 177, 187, 190, 198, 201, 202, 218, 236, 257, 282, 285, 296, 297, 323, 325, 339, 375, 379, 389, 393, 403, 406, 407, 408, 413, 420, 422, 426, 430];
+// и которые стояли поперёк проходов между домами (lanes.js). Если менять расстановку выше, список нужно пересчитать.
+// 182 — скамейка у моста с площади в Розовый: закрывала угол между опорой моста и домом, и к набережной было не пройти
+G.CUT = [8, 13, 14, 19, 22, 24, 25, 27, 28, 30, 40, 49, 52, 57, 62, 64, 66, 68, 69, 70, 71, 74, 80, 84, 86, 89, 92, 93, 94, 95, 97, 103, 116, 118, 120, 123, 124, 126, 128, 129, 132, 148, 152, 155, 177, 182, 187, 190, 198, 201, 202, 218, 236, 257, 282, 285, 296, 297, 323, 325, 339, 375, 379, 389, 393, 403, 406, 407, 408, 413, 420, 422, 426, 430];
 
 G.dress = b => {
   b.fade = 1;
@@ -1905,8 +1906,11 @@ const step = (a, dir, len, r = .3) => { let met = false; for (const k of [0, .35
 const roomy = (d0, y0) => { const seen = new Set(), st = [[d0, y0]], t = new V(.3, .5, .8); while (st.length && seen.size < 260) { const [d, y] = st.pop(); if (d.angleTo(d0) * R > 3) return true; const u0 = tang(d, t); for (let k = 0; k < 8; k++) { const u = rot(u0, d, k * .7854); let h = y, q = d, i = 0; for (; i < 2; i++) { q = G.move(q, u, .15); const g = G.ground(q, h); if (g === null || g > h + .72) break; h = g; } if (i < 2) continue; const id = [q.x * 90, q.y * 90, q.z * 90, h / .7].map(Math.round).join(); if (!seen.has(id)) { seen.add(id); st.push([q, h]); } } } return st.length > 0; };
 // если опоры нет (сорвались вплотную к стене), ищем ближайшее свободное место, откуда есть выход
 const eject = a => { const t = tang(a.d, a.f); let any = null; for (let r = .08; r < 7; r += r < 1 ? .08 : .3) for (let k = 0; k < 16; k++) { const q = G.move(a.d, rot(t, a.d, k * .3927), r), g = G.ground(q, a.y); if (g === null) continue; if (roomy(q, g)) return q; any ||= q; } return any; };
-// герой жмёт вперёд, но топчется на месте: из кармана выносим, мимо прохожего пропускаем
-const jam = { d: new V(), t: 0 }, unjam = dt => { if (p.pal && p.pal.d.angleTo(p.d) * R > 1.1) p.pal = null; if (p.air || jam.d.angleTo(p.d) * R > .3) { jam.d.copy(p.d); jam.t = 0; p.hit = null; return; } if ((jam.t += dt) < .8) return; jam.t = 0; if (p.hit && p.hit.walk) p.pal = p.hit; else if (!roomy(p.d, p.y)) { const q = eject(p); if (q) { p.d.copy(q); p.f = tang(q, p.f); cf = tang(q, cf); } } };
+// герой жмёт вперёд, но топчется на месте: из кармана выносим, мимо прохожего пропускаем.
+// Если он мечется и прыгает, но три секунды не может отойти дальше полутора метров, тоже проверяем, есть ли выход
+const box = { d: new V(), t: 0 }, jam = { d: new V(), t: 0 }, unjam = dt => { if (p.pal && p.pal.d.angleTo(p.d) * R > 1.1) p.pal = null;
+  if (box.d.angleTo(p.d) * R > 1.6) { box.d.copy(p.d); box.t = 0; } else if ((box.t += dt) > 3 && !p.air) { box.t = 0; if (!roomy(p.d, p.y)) { const q = eject(p); if (q) { p.d.copy(q); p.f = tang(q, p.f); cf = tang(q, cf); box.d.copy(q); return; } } }
+  if (p.air || jam.d.angleTo(p.d) * R > .3) { jam.d.copy(p.d); jam.t = 0; p.hit = null; return; } if ((jam.t += dt) < .8) return; jam.t = 0; if (p.hit && p.hit.walk) p.pal = p.hit; else if (!roomy(p.d, p.y)) { const q = eject(p); if (q) { p.d.copy(q); p.f = tang(q, p.f); cf = tang(q, cf); } } };
 // ---------- герой ----------
 const p = { d: safe(G.spot('plaza', 6, 8).up), y: 0, vy: 0, g: G.cast.hero(), speed: 0, air: false, near: (d, r) => p.d.angleTo(d) * R < r }; p.f = tang(p.d, G.D.plaza.pos); p.y = G.ground(p.d, 1) || 0; scene.add(p.g); let cf = p.f.clone(), pitch = .3, dist = 6.2, held = {};
 // весло едет за спиной, ведро в руке: одно другому не мешает
