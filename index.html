@@ -804,7 +804,7 @@ G.makeBanks = b => {
   const X = new V().crossVectors(new V(0, 1, 0), LAKE.c).normalize(), Y = new V().crossVectors(LAKE.c, X); strip((t, e) => { const r = (LAKE.r + e) / R, a = t * 2 * Math.PI; return LAKE.c.clone().multiplyScalar(Math.cos(r)).addScaledVector(X, Math.cos(a) * Math.sin(r)).addScaledVector(Y, Math.sin(a) * Math.sin(r)); }, 70, 2 * Math.PI * LAKE.r, [d => sdC(A, d), d => sdC(C, d)]);
 };
 // горбатый мост между двумя кварталами
-G.bridges = []; G.exits = [];
+G.bridges = []; G.exits = []; G.signs = []; // указатели у мостов: на рельефе стоят прямо, хотя сам мост наклонён
 // off — сдвиг моста вдоль канала в метрах: чтобы оба схода вели на простор, а не в стену
 G.span = (p, q, off = 0) => {
   const a = D[p], c = D[q], mid = a.up.clone().add(c.up).normalize(), cn = Math.sign(a.up.dot(A.n)) !== Math.sign(c.up.dot(A.n)) ? A : C, t = ang(cn, mid) + off / R, o = on(cn, t), e = .004, tan = on(cn, t + e).sub(on(cn, t - e)).normalize();
@@ -823,7 +823,7 @@ G.makeBridge = (b, p, q, wall = 'brickP', off = 0) => {
   for (let i = 0; i < 18; i++) { const z0 = -cn.hw + 2 * cn.hw * i / 18, z1 = -cn.hw + 2 * cn.hw * (i + 1) / 18; b.quad('brick', [-w - .2, und(z0 * .999), z0], [w + .2, und(z0 * .999), z0], [w + .2, und(z1 * .999), z1], [-w - .2, und(z1 * .999), z1]); }
   G.deck(b, -w, -H - .15, w, H + .15, (x, z) => h(Math.max(-H, Math.min(H, z))));
   // указатели: куда ведёт мост
-  b.fade = 1; for (const [s, id] of [[-1, q], [1, p]]) { b.push(1.85, 0, s * (H + .5), 0, s < 0 ? Math.PI : 0, 0); b.box('woodD', -.05, -.4, -.05, .05, 1.72, .05); G.col(b, -.1, -.1, .1, .1, 1.6); const k = '@' + { plaza: 'sPlaza', smoke: 'sSmoke', pink: 'sPink', ruin: 'sRuin', garden: 'sGarden', port: 'sPort', arch: 'sArch', market: 'sMarket' }[id], A = 40 / 128; b.box('red', -.62, 1.28, .05, .62, 1.7, .09); b.quad(k, [-.6, 1.3, .1], [.6, 1.3, .1], [.6, 1.68, .1], [-.6, 1.68, .1], [[0, 0], [1, 0], [1, 1], [0, 1]]); b.pop(); } b.fade = 0;
+  b.fade = 1; for (const [s, id] of [[-1, q], [1, p]]) { b.push(1.85, 0, s * (H + .5), 0, s < 0 ? Math.PI : 0, 0); const n0 = b.caps[b.cap].p.length / 9; b.box('woodD', -.05, -.4, -.05, .05, 1.72, .05); G.col(b, -.1, -.1, .1, .1, 1.6); const k = '@' + { plaza: 'sPlaza', smoke: 'sSmoke', pink: 'sPink', ruin: 'sRuin', garden: 'sGarden', port: 'sPort', arch: 'sArch', market: 'sMarket' }[id], A = 40 / 128; b.box('red', -.62, 1.28, .05, .62, 1.7, .09); b.quad(k, [-.6, 1.3, .1], [.6, 1.3, .1], [.6, 1.68, .1], [-.6, 1.68, .1], [[0, 0], [1, 0], [1, 1], [0, 1]]); G.signs.push({ m: b.m.clone(), cap: b.cap, i: n0, j: b.caps[b.cap].p.length / 9 }); b.pop(); } b.fade = 0;
   b.pop(); G.bridges.push({ F, p, q, h, H });
 };
 G.canal = { A, C, on, ang, LAKE, BAY, sdC, sdB, water0 };
@@ -1070,7 +1070,7 @@ G.makeShore = b => {
     b.lathe('rockL', 2.65, .5, [[.55, -.2], [.55, .34], [.42, .36], [.36, .28], [0, .26]], 9); b.lathe('lapis', 2.65, .5, [[.35, .3], [0, .32]], 9); G.col(b, 2.15, 0, 3.15, 1, .6); b.beam('wood', [2.5, .3, .5], [2.95, .95, .35], .09); for (const [x, z] of [[2.1, 1.35], [1.7, 1.5]]) { b.lathe('hairG', x, z, [[.1, 0], [.14, .24]], 8); b.lathe(x > 2 ? 'lapis' : 'red', x, z, [[.13, .19], [0, .2]], 8); }
     for (let i = 0; i < 26; i++) { const a = rnd(6.28), q = Math.sqrt(rnd()) * 1.5, x = 2.4 + Math.cos(a) * q, z = .9 + Math.sin(a) * q, s = rnd(.04, .14); b.quad(pick(['lapis', 'lapis', 'lapisL']), [x - s, .025, z + s * .6], [x + s, .025, z + s * .5], [x + s * .8, .025, z - s * .6], [x - s * .9, .025, z - s * .5]); } }, 0);
   // ---------- лужи прилива, галька, трава ----------
-  for (const [a, r, q] of [[-92, 10.5, 1], [-83, 12, .7], [8, 10.2, .55], [200, 9.4, .6]]) at(a, r, b => { const p = []; for (let i = 0; i < 9; i++) { const t = i / 9 * 2 * PI, k = q * rnd(.75, 1.05); p.push([Math.cos(t) * k, Math.sin(t) * k]); } const y = .035; for (let i = 1; i < 8; i++) b.tri('red', [p[i + 1][0], y, p[i + 1][1]], [p[i][0], y, p[i][1]], [p[0][0], y, p[0][1]]); for (let i = 0; i < 5; i++) { const x = rnd(-q * .5, q * .3), z = rnd(-q * .5, q * .5); b.box(pick(['lav', 'pinkD', 'lapisL']), x, y, z, x + rnd(.1, .4) * q, y + .012, z + .04, { b: null }); } p.forEach(([x, z]) => T.rock(b, x * 1.12, z * 1.12, rnd(.14, .26), rnd(.12, .22), rnd(.08, .2), { n: 5, nocol: 1, bot: -.2 })); });
+  for (const [a, r, q] of [[-92, 10.5, 1], [-83, 12, .7], [8, 10.2, .55], [200, 9.4, .6]]) at(a, r, b => { if (b.cur) b.cur.pool = 1; const p = []; for (let i = 0; i < 9; i++) { const t = i / 9 * 2 * PI, k = q * rnd(.75, 1.05); p.push([Math.cos(t) * k, Math.sin(t) * k]); } const y = .035; for (let i = 1; i < 8; i++) b.tri('red', [p[i + 1][0], y, p[i + 1][1]], [p[i][0], y, p[i][1]], [p[0][0], y, p[0][1]]); for (let i = 0; i < 5; i++) { const x = rnd(-q * .5, q * .3), z = rnd(-q * .5, q * .5); b.box(pick(['lav', 'pinkD', 'lapisL']), x, y, z, x + rnd(.1, .4) * q, y + .012, z + .04, { b: null }); } p.forEach(([x, z]) => T.rock(b, x * 1.12, z * 1.12, rnd(.14, .26), rnd(.12, .22), rnd(.08, .2), { n: 5, nocol: 1, bot: -.2 })); });
   for (let i = 0; i < 330; i++) { const a = rnd(360), r = edge(a) + .5 + rnd(5.4) * rnd(.3, 1), s = rnd(.04, .15); if (!dry(a, r, .5)) continue; at(a, r, b => { b.push(0, 0, 0, 0, rnd(6), 0); const m = pick(['rock', 'rockL', 'rockD', 'rock', 'rockL', 'lapisL', 'white', 'rockD']), h = s * rnd(.5, .9), q = [[-s, 0, s * .7], [s, 0, s * .8], [s * .8, 0, -s * .7], [-s * .9, 0, -s * .6]]; for (let j = 0; j < 4; j++) b.tri(m, q[j], q[(j + 1) % 4], [s * .1, h, 0]); b.pop(); }); }
   for (let i = 0; i < 60; i++) { const a = rnd(360), r = edge(a) + rnd(2.6, 5.6); if (!dry(a, r, .9)) continue; at(a, r, b => { const k = pick(['green', 'leaf', 'leafD']); for (let j = 0; j < 4; j++) { const t = rnd(6.28), x = Math.cos(t) * .09, z = Math.sin(t) * .09; b.tri(k, [x - .03, 0, z], [x + .03, 0, z], [x * 2.6, rnd(.18, .42), z * 2.6]); } }); }
   for (const a of [3, 92, 176, -80]) at(a, 14.5, b => post(b, '@sShore'));
@@ -1317,7 +1317,7 @@ G.dress = b => {
   const kiosks = G.kiosks = [], kio = (id, a, r, k, fn) => { const F = put(id, a, r, 1.15, .8, b => { T.kiosk(b, k); fn && fn(b); }); if (F && !cut.has(props.length - 1)) kiosks.push({ F, id, k }); };
   const near = [[0, 0]]; for (let q = .5; q < 3.6; q += .5) for (let i = 0; i < 12; i++) near.push([Math.cos(i * .5236) * q, Math.sin(i * .5236) * q]);
   const put = (id, a, r, hw, hd, fn, turn = 0, spread = 43) => { const t = a * PI / 180, x0 = Math.sin(t) * r, z0 = Math.cos(t) * r; for (const [dx, dz] of near.slice(0, spread)) { const x = x0 + dx, z = z0 + dz, F = G.place(D[id], x, z, Math.atan2(x, z) + PI + turn); if (fit(F, hw, hd)) return build(F, fn); } miss.push(`${id} ${a}/${r}`); return null; };
-  const inv = new THREE.Matrix4(), cord = (A, B, k = 'dark', sag = .5, w = .025, deco) => { const M = A.clone().add(B), F = G.frameAt(M.clone().normalize(), B.clone().sub(A), 0), l = p => p.clone().applyMatrix4(inv).toArray(); inv.copy(F.m).invert(); const p = l(A), q = l(B), n = Math.max(6, Math.round(A.distanceTo(B))); b.frame(F); b.wire(k, p, q, sag, w, n); if (deco) { const L = A.distanceTo(B), P = t => p.map((v, j) => v + (q[j] - v) * t - (j === 1 ? sag * 4 * t * (1 - t) : 0)); const st = deco === 'lamps' ? .62 : deco === 'flags' ? .34 : .75; for (let t = st; t < L - st; t += st) { const c = P(t / L), e = P(Math.min(1, (t + st * .72) / L)); if (deco === 'lamps') T.lampion(b, c, pick(['glow', 'glow', 'led', 'glowG'])); else if (deco === 'flags') b.tri(pick(['red', 'yel', 'blue', 'white', 'mag', 'shutG']), c, e, [(c[0] + e[0]) / 2, c[1] - .28, (c[2] + e[2]) / 2]); else if (ch(.8)) { const y = rnd(.4, .9); b.quad(pick(['white', 'cap', 'mag', 'blue', 'yel', 'lav', 'awnR']), [c[0], c[1] - y, c[2] + .04], [e[0], e[1] - y, e[2]], e, c); } } } b.pop(); };
+  const inv = new THREE.Matrix4(), cord = (A, B, k = 'dark', sag = .5, w = .025, deco) => { const M = A.clone().add(B), F = G.frameAt(M.clone().normalize(), B.clone().sub(A), 0), l = p => p.clone().applyMatrix4(inv).toArray(); inv.copy(F.m).invert(); const p = l(A), q = l(B), n = Math.max(6, Math.round(A.distanceTo(B))); b.rope = [A.clone(), B.clone()]; b.frame(F); b.wire(k, p, q, sag, w, n); if (deco) { const L = A.distanceTo(B), P = t => p.map((v, j) => v + (q[j] - v) * t - (j === 1 ? sag * 4 * t * (1 - t) : 0)); const st = deco === 'lamps' ? .62 : deco === 'flags' ? .34 : .75; for (let t = st; t < L - st; t += st) { const c = P(t / L), e = P(Math.min(1, (t + st * .72) / L)); if (deco === 'lamps') T.lampion(b, c, pick(['glow', 'glow', 'led', 'glowG'])); else if (deco === 'flags') b.tri(pick(['red', 'yel', 'blue', 'white', 'mag', 'shutG']), c, e, [(c[0] + e[0]) / 2, c[1] - .28, (c[2] + e[2]) / 2]); else if (ch(.8)) { const y = rnd(.4, .9); b.quad(pick(['white', 'cap', 'mag', 'blue', 'yel', 'lav', 'awnR']), [c[0], c[1] - y, c[2] + .04], [e[0], e[1] - y, e[2]], e, c); } } } b.pop(); b.rope = null; };
 
   // ---------- ворота, которые стоят прямо над дорогой ----------
   const gb = G.bridges[2]; build(G.frameAt(G.move(gb.F.up, gb.F.Z, gb.H + 1.9), gb.F.Z), b => T.arch(b)); build(G.spot('smoke', 2, 9), b => T.pipes(b)); G.veil(b.frame(G.spot('smoke', 2, 9)), -2.2, -.8, 2.2, .6, 3.9, 2.8); b.pop();
@@ -1523,6 +1523,9 @@ const spread = b => {
   const P = new V(), u = new V(), N = new V();
   for (const c in b.caps) { const { p, n } = b.caps[c], o = own[c]; for (let i = 0, k = 0; i < p.length; i += 3, k++) { if (o[k] === 0) continue; P.set(p[i], p[i + 1], p[i + 2]); u.copy(P).normalize();
     for (let h = 0; h < J.length; h++) { const j = J[h], w = o[k] > 0 ? +(o[k] === h + 1) : weight(j, P, u); if (!w) continue; P.applyAxisAngle(j.ax, j.a * w); N.set(n[i], n[i + 1], n[i + 2]).applyAxisAngle(j.ax, j.a * w); p[i] = P.x; p[i + 1] = P.y; p[i + 2] = P.z; n[i] = N.x; n[i + 1] = N.y; n[i + 2] = N.z; break; } } }
+  // предметы запомнены целиком (hills.js): их оси и концы проводов едут туда же
+  const pi = {}; G.props.forEach((p, i) => { for (const [c, x] of p.v || []) pi[c + '/' + x / 9] = i; });
+  for (const g of b.items || []) { const e = g.m.elements, q = u.set(e[12], e[13], e[14]).clone().normalize(), no = pi[g.cap + '/' + g.i], j = no === undefined ? rigid(q) : go[no]; if (j) g.m.premultiply(new THREE.Matrix4().makeRotationAxis(j.ax, j.a)); if (g.rope) g.rope.forEach(A => { const d = A.clone().normalize(); for (const j of J) { const w = weight(j, A.clone(), d); if (w) { A.applyAxisAngle(j.ax, j.a * w); break; } } }); }
   const bridge = new Set(G.bridgeCols);
   for (const c of [...G.cols, ...G.surf, ...G.veils]) { if (bridge.has(c)) continue; const j = c.own === undefined ? rigid(c.c) : go[c.own]; if (!j) continue; for (const k of ['X', 'Y', 'Z', 'p', 'c']) c[k] = c[k].clone().applyAxisAngle(j.ax, j.a); c.moved = true; }
 };
@@ -1606,9 +1609,9 @@ G.H = () => 0; G.lift = M => M; G.raise = () => {};
 if (WORLD === 2) {
 const { R: rnd, pick } = K, T = G.T, PI = Math.PI, V = THREE.Vector3, R = G.R, D = G.D, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = t => t * t * (3 - 2 * t);
 // уровень кварталов в метрах и радиус ровной площадки
-const LEVEL = { plaza: [5, 8.5], smoke: [3.1, 8.5], port: [0, 9.5], market: [1.6, 8.5], pink: [1.5, 8.5], garden: [3, 8.5], ruin: [4.4, 8.5], arch: [3.5, 8.5], shore: [-.4, 9.2] };
+const LEVEL = { plaza: [5, 7.5], smoke: [2.8, 6.3], port: [0, 9], market: [1.5, 6.5], pink: [1.5, 7.5], garden: [2.7, 6.3], ruin: [4.4, 7.5], arch: [3, 6.3], shore: [-.4, 9.2] };
 const LV = Object.entries(LEVEL).map(([k, [h, r]]) => ({ c: D[k].up, h, r, cos: Math.cos(r / R) }));
-const base = d => { for (const l of LV) if (l.c.dot(d) >= l.cos) return l.h; let s = 0, w = 0; for (const { c, h, r } of LV) { const q = Math.max(.001, Math.acos(clamp(c.dot(d), -1, 1)) * R - r); const v = 1 / (q * q * q); s += v * h; w += v; } return s / w; };
+const base = d => { for (const l of LV) if (l.c.dot(d) >= l.cos) return l.h; let s = 0, w = 0; for (const { c, h, r } of LV) { const q = Math.max(.001, Math.acos(clamp(c.dot(d), -1, 1)) * R - r); const v = q ** -1.7; s += v * h; w += v; } return s / w; };
 // площадки: под домом земля ровная, вдоль моста — ровный подъём. Между соседними площадками склон становится круче
 let pads = [];
 const P = new V(), gapOf = (o, d) => { P.copy(d).multiplyScalar(R).sub(o.p); const x = P.dot(o.X), z = P.dot(o.Z); o.z = z; return Math.hypot(Math.max(o.x0 - x, 0, x - o.x1), Math.max(o.z0 - z, 0, z - o.z1)); };
@@ -1616,21 +1619,52 @@ const P = new V(), gapOf = (o, d) => { P.copy(d).multiplyScalar(R).sub(o.p); con
 let cells = {}; const nearPads = d => { const a = Math.abs(d.x), b = Math.abs(d.y), c = Math.abs(d.z), f = a >= b && a >= c ? 0 : b >= c ? 1 : 2, m = f ? f > 1 ? d.z : d.y : d.x, k = Math.abs(m), i = ((f ? d.x : d.y) / k + 1) * 6 | 0, j = ((f > 1 ? d.y : d.z) / k + 1) * 6 | 0, id = (f * 2 + (m > 0)) * 256 + i * 16 + j; return cells[id] ||= (() => { const u = (i + .5) / 6 - 1, v = (j + .5) / 6 - 1, s = Math.sign(m), q = (f ? f > 1 ? new V(u, v, s) : new V(u, s, v) : new V(s, u, v)).normalize(); return pads.filter(o => o.c.angleTo(q) < Math.acos(o.cos) + .17); })(); };
 G.H = d => { let s = 0, w = 0, m = 0; for (const o of nearPads(d)) { if (o.c.dot(d) < o.cos) continue; const g = gapOf(o, d); if (g >= o.soft) continue; const k = 1 - sm(g / o.soft), v = k * k / (1.0001 - k); s += v * o.h(o.z); w += v; m = Math.max(m, k); } const b = m > .9999 ? 0 : base(d); return w ? b * (1 - m) + m * s / w : b; };
 G.lift = M => { const p = new V().setFromMatrixPosition(M), d = p.clone().normalize(); return new THREE.Matrix4().makeTranslation(...d.multiplyScalar(G.H(d)).toArray()).multiply(M); };
-const makePads = () => {
-  const L = []; const add = (c, h, soft) => L.push({ p: c.p, X: c.X, Z: c.Z, c: c.c, x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, h, soft, cos: Math.cos((Math.hypot(c.x1 - c.x0, c.z1 - c.z0) / 2 + soft + .3) / R) });
+const pad = (o, h, soft) => ({ p: o.p, X: o.X, Z: o.Z, c: o.c, x0: o.x0, x1: o.x1, z0: o.z0, z1: o.z1, h, soft, cos: Math.cos((Math.hypot(Math.max(-o.x0, o.x1, 0), Math.max(-o.z0, o.z1, 0)) + soft + .3) / R) });
+// сначала дома, мосты и пристань: они задают уровень улиц
+const makePads = L => {
   // уровень дома — по земле у его фасада, со стороны квартала
-  for (const c of G.cols) { if (c.own !== undefined || c.top < 2.3 || (c.x1 - c.x0) * (c.z1 - c.z0) < 5) continue; const F = G.near(c.c), t = F.up.clone().addScaledVector(c.c, -F.up.dot(c.c)).normalize(), h = base(G.move(c.c, t, 1.5)); add(c, () => h, 1.7); }
-  for (const { F, H } of G.bridges) { const e = H + .9, a = base(G.move(F.up, F.Z.clone().negate(), e)), b = base(G.move(F.up, F.Z, e)); add({ p: F.pos, X: F.X, Z: F.Z, c: F.up, x0: -1.5, x1: 1.5, z0: -e, z1: e }, z => a + (b - a) * clamp((z + e) / 2 / e, 0, 1), 1.8); }
+  for (const g of L) if (g.big) { const F = G.near(g.mid), t = F.up.clone().addScaledVector(g.mid, -F.up.dot(g.mid)).normalize(); g.h = base(G.move(g.mid, t, 1)); pads.push(pad({ ...g, c: g.p.clone().normalize() }, () => g.h, 1.9)); }
+  // вывески, балконы, плющ и леса держатся за свой дом: поднимаются вместе с ним
+  const bigs = L.filter(g => g.big), off = (g, p) => { const q = P.copy(p).sub(g.p), x = q.dot(g.X), z = q.dot(g.Z); return Math.hypot(Math.max(g.x0 - x, 0, x - g.x1), Math.max(g.z0 - z, 0, z - g.z1)); };
+  for (const g of L) { if (g.big || g.rope || g.sign || g.bridge) continue; let m = g.free ? 1.5 : .02, k = null; for (const q of bigs) { if (q.mid.angleTo(g.mid) * R > 9) continue; const a = off(q, g.p); if (a < m) { m = a; k = q; } } if (k && (g.free || g.top > .5)) { g.h = k.h; g.home = k; g.soft = 0; if (g.free && g.rad > .5 && g.cols.length) pads.push(pad({ ...g, c: g.p.clone().normalize() }, () => g.h, 1.2)); } }
+  for (const { F, H } of G.bridges) { const e = H + .9, a = base(G.move(F.up, F.Z.clone().negate(), e)), b = base(G.move(F.up, F.Z, e)); pads.push(pad({ p: F.pos, X: F.X, Z: F.Z, c: F.up, x0: -1.5, x1: 1.5, z0: -e, z1: e }, z => a + (b - a) * clamp((z + e) / 2 / e, 0, 1), 1.8)); }
   // пристань у самой воды: берег порта спускается к ней
-  { const F = G.spots.pier; add({ p: F.pos, X: F.X, Z: F.Z, c: F.up, x0: -1.3, x1: 1.3, z0: -1.4, z1: 5 }, () => 0, 4.5); }
-  return L;
+  { const F = G.spots.pier; pads.push(pad({ p: F.pos, X: F.X, Z: F.Z, c: F.up, x0: -1.3, x1: 1.3, z0: -1.4, z1: 5 }, () => 0, 4.5)); }
+  cells = {};
+  // потом всё остальное: площадка нужна только там, где земля под предметом неровная
+  const more = []; G.bent = []; for (const g of L) { if (g.soft && !g.bridge && g.rad < .6 && g.top < .16) { const H = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, w]) => G.H(g.at(u, w))); if (Math.max(...H) - Math.min(...H) > Math.max(.12, g.rad * 1.1)) { g.soft = 0; g.drop = 1; } continue; } if (g.big || g.home || g.soft || g.rope) continue; const H = [[.5, .5], [0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.5, 1], [0, .5], [1, .5]].map(([u, w]) => G.H(g.at(u, w))), lo = Math.min(...H), hi = Math.max(...H); g.h = g.wet ? 0 : (H[0] + (lo + hi) / 2) / 2; g.d = hi - lo; if (g.wet) continue; if (g.d > .12) G.bent.push(g);
+    // мелочь и лужи на самом обрыве выглядят нелепо: их убираем вместе со столкновениями
+    if (g.d > .75 && g.rad < .75 && !g.rock && !g.sign && g.top < 3 || g.flat && g.d > .4 || g.pool && g.d > .9) { g.drop = 1; continue; }
+    if (g.rad < .3) { g.h = Math.min(g.h, lo + .05); continue; } if (g.rock && !g.cols.some(c => c.bot > 1)) { g.h = Math.min(H[0], lo + g.d * .45); g.root = 1; continue; } if (g.d > .04) more.push(pad({ ...g, c: g.p.clone().normalize() }, () => g.h, clamp(.45 + g.d * 1.1, .6, 1.9))); }
+  pads.push(...more); cells = {};
+  // площадки сдвинули землю: всё, что стоит без своей площадки, ставим на неё заново
+  for (const g of L) if (!g.big && !g.home && !g.soft && !g.rope && !g.drop && !g.wet && !g.root && (g.rad < .3 || g.d <= .04)) { const H = [[.5, .5], [0, 0], [1, 0], [0, 1], [1, 1]].map(([u, w]) => G.H(g.at(u, w))); g.h = Math.min(H[0], Math.min(...H) + .06); }
 };
 
-// лодки на воде запоминаем: нос может заходить за край набережной, но поднимать его нельзя
-const afloat = [], boat = T.boat; T.boat = (b, ...a) => { const z = {}; for (const c in b.caps) z[c] = b.caps[c].p.length / 9; const r = boat(b, ...a), e = b.m.elements; if (Math.hypot(e[12], e[13], e[14]) < R - .5) for (const c in b.caps) if (b.caps[c].p.length / 9 > (z[c] || 0)) afloat.push([b, c, z[c] || 0, b.caps[c].p.length / 9]); return r; };
+// ---------- предметы ----------
+// Всё, что собрано между b.frame и b.pop, — один предмет. Он поднимается целиком и не гнётся, а земля под ним становится ровной.
+// По склону стелется только то, что и должно: трава, бумаги, плитка, набережные и мосты
+const items = G.items2 = [], B = G.Builder.prototype, { save, pop, frame } = B, count = b => { const z = {}; for (const c in b.caps) z[c] = b.caps[c].p.length / 9; return z; };
+B.save = function () { if (!this.st.length) this.cur = { z: count(this), c: G.cols.length, s: G.surf.length, v: G.veils.length, soft: 0, flat: 0, free: 1 }; return save.call(this); };
+B.frame = function (F) { frame.call(this, F); if (this.st.length === 1 && this.cur) this.cur.free = 0; return this; };
+B.pop = function () { const g = this.cur, m = this.m, cap = this.cap; if (this.st.length === 1 && g) { const o = this.caps[cap], i = g.z[cap] || 0, j = o ? o.p.length / 9 : 0, e = m.elements;
+    if (j > i && Math.hypot(e[12], e[13], e[14]) > 1) (this.items ||= []).push({ m: m.clone(), cap, i, j, soft: g.soft >= j - i, flat: g.flat, subs: g.subs, free: g.free, pool: g.pool, rock: g.rock > 0, rope: this.rope, bridge: g.bridge, cols: G.cols.slice(g.c), surf: G.surf.slice(g.s), veils: G.veils.slice(g.v) }); this.cur = null; } return pop.call(this); };
+for (const n of ['grass', 'papers', 'litter']) { const f = T[n]; T[n] = (b, ...a) => { const o = b.caps[b.cap], i = o ? o.p.length : 0, r = f(b, ...a); if (b.cur) b.cur.soft += (b.caps[b.cap].p.length - i) / 9; return r; }; }
+const swims = [], boat = T.boat; T.boat = (b, ...a) => { const e = b.m.elements, o = b.caps[b.cap], i = o ? o.p.length / 9 : 0, r = boat(b, ...a); if (Math.hypot(e[12], e[13], e[14]) < R - .5) swims.push([b.cap, i, b.caps[b.cap].p.length / 9]); return r; };
+{ const f = T.rock; T.rock = (b, x, z, rx, rz, h, o = {}) => { const q = b.caps[b.cap], i = q ? q.p.length : 0; f(b, x, z, rx, rz, h, o); if (b.cur) (b.cur.subs ||= []).push([i / 9, b.caps[b.cap].p.length / 9, new V(x, 0, z).applyMatrix4(b.m)]); if (b.cur && !o.flat && h > .72) b.cur.rock = 1; else if (b.cur && o.flat) b.cur.rock = -9; }; }
+for (const n of ['puddle', 'manhole']) { const f = T[n]; T[n] = (b, ...a) => { if (b.cur) b.cur.flat = 1; return f(b, ...a); }; }
+// чертёж предмета: оси, опора на земле (по вершинам у самой земли) и высота
+const plan = (b, g) => { const e = g.m.elements, p = new V(e[12], e[13], e[14]), X = new V(e[0], e[1], e[2]), Y = new V(e[4], e[5], e[6]), Z = new V(e[8], e[9], e[10]), P = b.caps[g.cap].p, q = new V(); let x0 = 9e9, x1 = -9e9, z0 = 9e9, z1 = -9e9, top = -9; for (let i = g.i * 9; i < g.j * 9; i += 3) { q.set(P[i], P[i + 1], P[i + 2]).sub(p); const y = q.dot(Y); top = Math.max(top, y); if (y > .45 || y < -.5) continue; const x = q.dot(X), z = q.dot(Z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  for (const c of [...g.cols, ...g.surf]) for (const [u, w] of [[c.x0, c.z0], [c.x1, c.z0], [c.x0, c.z1], [c.x1, c.z1]]) { if (c.bot > 1) continue; q.copy(c.p).addScaledVector(c.X, u).addScaledVector(c.Z, w).sub(p); const x = q.dot(X), z = q.dot(Z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  if (x0 > x1) x0 = x1 = z0 = z1 = 0; const mid = p.clone().addScaledVector(X, (x0 + x1) / 2).addScaledVector(Z, (z0 + z1) / 2).normalize(); return Object.assign(g, { p, X, Y, Z, x0, x1, z0, z1, top, mid, rad: Math.max(x1 - x0, z1 - z0) / 2, at: (u, w) => p.clone().addScaledVector(X, x0 + (x1 - x0) * u).addScaledVector(Z, z0 + (z1 - z0) * w).normalize() }); };
 // ---------- подъём готовой геометрии ----------
 const N = new V(), Q = new V(), KEY = { p: 3, n: 3, u: 2, l: 3, s: 3, t: 4, m: 2 };
-const warp = b => {
+// провод висит между двумя опорами: каждый конец поднимается вместе со своей
+const sag = (g, x, y, z) => { const [A, C] = g.rope, t = clamp(((x - A.x) * (C.x - A.x) + (y - A.y) * (C.y - A.y) + (z - A.z) * (C.z - A.z)) / A.distanceToSquared(C), 0, 1); return g.ha + (g.hb - g.ha) * t; };
+// Столкновения живут на ровном шаре, и точка с высотой h уходит от центра планеты: расстояния по земле растут в 1 + h / R раз.
+// Поэтому предмет не только поднимаем, но и на столько же расширяем в плане, иначе стена разойдётся со своим столкновением. Прямые остаются прямыми
+const rise = (g, h, X, t) => { if (g.rope) { const k = 1 + h / Math.hypot(X[t], X[t + 1], X[t + 2]); X[t] *= k; X[t + 1] *= k; X[t + 2] *= k; return; } const { p, Y } = g.home || g, k = h / R, x = X[t] - p.x, y = X[t + 1] - p.y, z = X[t + 2] - p.z, q = x * Y.x + y * Y.y + z * Y.z; X[t] += Y.x * h + (x - Y.x * q) * k; X[t + 1] += Y.y * h + (y - Y.y * q) * k; X[t + 2] += Y.z * h + (z - Y.z * q) * k; };
+const warp = (b, L) => {
   const [r0, r1, r2] = G.fixedVerts; let cut = 0;
   for (const c in b.caps) { const o = b.caps[c], n = o.p.length / 9, q0 = (r0[c] || 0) / 9, b0 = (r1[c] || 0) / 9, b1 = (r2[c] || 0) / 9; let slot = 0;
     // доля подъёма: дно каналов и всё, что плавает, стоит на месте, стенки растягиваются
@@ -1647,8 +1681,8 @@ const warp = b => {
     };
     // мелочь, а это почти всё, поднимаем без разбора на части
     const X = o.p, far = (a, z) => (X[a] - X[z]) ** 2 + (X[a + 1] - X[z + 1]) ** 2 + (X[a + 2] - X[z + 2]) ** 2 > .25, v3 = [0, 0, 0], at = i => { v3[0] = X[i]; v3[1] = X[i + 1]; v3[2] = X[i + 2]; return vert(v3, 0); };
-    const swim = new Uint8Array(n); for (const [q, k, x, y] of afloat) if (q === b && k === c) swim.fill(1, x, y);
-    for (let i = 0; i < n; i++) { if (swim[i]) continue; const j = i * 9; if (i >= b1 && !far(j, j + 3) && !far(j + 3, j + 6) && !far(j + 6, j)) { const l = [at(j), at(j + 3), at(j + 6)]; if (Math.max(...l) - Math.min(...l) <= .25) { for (let t = 0; t < 3; t++) { const q = j + t * 3, k = 1 + l[t] / Math.hypot(X[q], X[q + 1], X[q + 2]); X[q] *= k; X[q + 1] *= k; X[q + 2] *= k; } continue; } }
+    const own = new Int32Array(n).fill(-1); L.forEach((g, k) => { if (g.cap == c && !g.soft && !g.bridge) own.fill(k, g.i, g.j); });
+    for (let i = 0; i < n; i++) { const j = i * 9; if (own[i] >= 0) { const g = L[own[i]]; if (g.drop) { for (let t = j + 3; t < j + 9; t++) X[t] = X[j + t % 3]; continue; } for (let t = j; t < j + 9; t += 3) { let h = g.rope ? sag(g, X[t], X[t + 1], X[t + 2]) : g.h; if (g.root) { const y = (X[t] - g.p.x) * g.Y.x + (X[t + 1] - g.p.y) * g.Y.y + (X[t + 2] - g.p.z) * g.Y.z; if (y < -.2) h = Math.min(h, G.H(Q.set(X[t], X[t + 1], X[t + 2]).normalize()) - .1); } rise(g, h, X, t); } continue; } if (i >= b1 && !far(j, j + 3) && !far(j + 3, j + 6) && !far(j + 6, j)) { const l = [at(j), at(j + 3), at(j + 6)]; if (Math.max(...l) - Math.min(...l) <= .25) { for (let t = 0; t < 3; t++) { const q = j + t * 3, k = 1 + l[t] / Math.hypot(X[q], X[q + 1], X[q + 2]); X[q] *= k; X[q + 1] *= k; X[q + 2] *= k; } continue; } }
       slot = i * 3; const T = [0, 1, 2].map(j => { const v = {}; for (const w in KEY) { const s = (i * 3 + j) * KEY[w]; v[w] = o[w].slice(s, s + KEY[w]); } return v; }); tri(T, i < q0 ? 2 : +(i >= b0 && i < b1), 0); }
   }
   return cut;
@@ -1657,7 +1691,7 @@ const warp = b => {
 // ---------- лестницы на склонах ----------
 // Соседние кварталы и прямая полоса между ними: сдвиг вбок, скос, полуширина, начало, число ступеней.
 // Места нашла G.findStairs: самый крутой участок без предметов. Искать каждый раз долго, поэтому они записаны
-const STAIRS = [['smoke', 'shore', -6.65, -0.35, 0.8, 0.365, 11], ['market', 'shore', -8.05, 0.35, 0.8, 0.4035, 11], ['garden', 'shore', -2.8, 0.35, 0.8, 0.3915, 16], ['arch', 'shore', -4.55, 0.35, 0.8, 0.4711, 10], ['plaza', 'smoke', -3.85, 0.35, 0.8, 0.4081, 14], ['port', 'market', -1.75, 0, 0.8, 0.4612, 11], ['pink', 'garden', 1.05, -0.35, 0.8, 0.4968, 6]];
+const STAIRS = [['smoke', 'shore', -5.95, -0.35, 0.8, 0.3061, 15], ['market', 'shore', -1.4, -0.35, 0.8, 0.3795, 4], ['garden', 'shore', -2.8, 0.35, 0.8, 0.3317, 20], ['arch', 'shore', -4.55, 0.35, 0.8, 0.4711, 15], ['plaza', 'smoke', -3.5, -0.35, 0.8, 0.3347, 22], ['port', 'market', -1.75, 0, 0.8, 0.4493, 13], ['ruin', 'arch', 4.9, 0, 0.8, 0.2979, 18]];
 const line = (p, q, off, skew) => { const A = D[p].up, B = D[q].up, ax = new V().crossVectors(A, B).normalize(), len = A.angleTo(B); return { dt: .3 / (len * R), pt: t => G.move(A.clone().applyAxisAngle(ax, len * t), ax, off + skew * (t - .5) * 12) }; };
 G.findStairs = () => [['smoke', 'shore'], ['market', 'shore'], ['garden', 'shore'], ['arch', 'shore'], ['plaza', 'smoke'], ['port', 'market'], ['pink', 'garden'], ['ruin', 'arch']].map(([p, q]) => { let best = null;
   for (const W of [.8, .6, .45]) { if (best && best.h >= .8) break; for (let off = -8.75; off <= 8.75; off += .35) for (const skew of [-.35, 0, .35]) { const { pt, dt } = line(p, q, off, skew); let t0 = 0, n = 0; for (let t = .2; t < .81; t += dt) { const d = pt(t), ok = t < .8 && Math.abs(G.H(pt(t + dt)) - G.H(d)) / .3 > .16 && !G.bridges.some(o => o.F.up.angleTo(d) * R < 6) && G.free(d, W + .12); if (ok) { if (!n++) t0 = t; continue; } if (n > 3) { const h = Math.abs(G.H(pt(t0)) - G.H(pt(t0 + dt * (n - 1)))), v = h - Math.abs(off) * .04; if (!best || v > best.v) best = { v, h, a: [p, q, +off.toFixed(2), skew, W, +t0.toFixed(4), n] }; } n = 0; } } }
@@ -1675,7 +1709,12 @@ const walls = b => {
   const X = new V().crossVectors(new V(0, 1, 0), LAKE.c).normalize(), Y = new V().crossVectors(LAKE.c, X); for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI, r = LAKE.r / R, d = LAKE.c.clone().multiplyScalar(Math.cos(r)).addScaledVector(X, Math.cos(a) * Math.sin(r)).addScaledVector(Y, Math.sin(a) * Math.sin(r)); if (sdC(A, d) < .5 || sdC(C, d) < .5) continue; put(d, LAKE.c.clone().sub(d), i); }
 };
 G.raise = b => {
-  pads = makePads(); cells = {}; G.pads = pads; const t = performance.now(), cut = warp(b); for (const k in G.spots) { const s = G.spots[k]; if (s && s.isMatrix4) G.spots[k] = G.lift(s); else if (s && s.m && s.m.isMatrix4 && !s.pos) s.m = G.lift(s.m); }
+  const t = performance.now(), L = b.items; for (const q of G.signs) L.push({ ...q, sign: 1, cols: [], surf: [], veils: [] }); G.objs = L; pads = []; cells = {}; G.pads = pads;
+  const [, r1, r2] = G.fixedVerts, over = new Set(G.lost || []); for (const g of L) { g.bridge = !g.sign && g.i * 9 >= (r1[g.cap] || 0) && g.j * 9 <= (r2[g.cap] || 0); plan(b, g); g.wet = g.p.length() < R - .5 || swims.some(([c, i, j]) => c == g.cap && i >= g.i && j <= g.j); g.soft ||= g.bridge || g.top < .16 && !g.flat; g.big = !g.soft && !g.rope && g.cols.some(c => c.own === undefined && c.top >= 2.3 && (c.x1 - c.x0) * (c.z1 - c.z0) >= 5) || !g.soft && !g.rope && !g.rock && g.rad > 2 && g.top > 2.4 && G.near(g.mid).id !== 'shore'; }
+  makePads(L); for (const g of L.filter(g => g.root)) for (const [i, j, c] of g.subs.slice(1)) L.push({ ...g, i, j, at: null, h: G.H(c.normalize()) }); // камни у скалы встают на склон каждый сам по себе
+  const hung = P => { const d = P.clone().normalize(); let m = 1.3, h = null; for (const g of L) if (g.top > 2.5 && !g.soft && !g.rope) { const a = g.mid.angleTo(d) * R - (g.big ? g.rad : 0); if (a < m) { m = a; h = g.h; } } return h ?? G.H(d); }; for (const g of L) if (g.rope) { g.ha = hung(g.rope[0]); g.hb = hung(g.rope[1]); }
+  const gone = new Set(L.filter(g => g.drop).flatMap(g => [...g.cols, ...g.surf, ...g.veils])); if (gone.size) for (const A of [G.cols, G.surf, G.veils]) { const k = A.filter(c => !gone.has(c)); A.length = 0; A.push(...k); }
+  const cut = warp(b, L); for (const k in G.spots) { const s = G.spots[k]; if (s && s.isMatrix4) G.spots[k] = G.lift(s); else if (s && s.m && s.m.isMatrix4 && !s.pos) s.m = G.lift(s.m); }
   G.spots.stele.forEach(s => s.m = G.lift(s.m)); for (const x of G.bells) x.m = G.lift(x.m); for (const s of G.stacks) { const d = s.top.clone().normalize(); s.top.addScaledVector(d, G.H(d)); }
   for (const s of G.secrets || []) s.F.m = G.lift(s.F.m); steps(b); walls(b); G.raised = { ms: Math.round(performance.now() - t), cut, pads: pads.length };
 };
